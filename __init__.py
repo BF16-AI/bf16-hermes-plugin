@@ -24,9 +24,14 @@ _MODEL_SPECS: dict[str, dict[str, object]] = {
         "supports_vision": True,
         "context_window": 1_048_576,
     },
-    "zai-org/glm-5.3-uncensored": {
+    "bf16/deepseek-v4.1-flash-1017-exl3-2.5bpw": {
         "supports_tools": True,
-        "supports_vision": False,
+        "supports_vision": True,
+        "context_window": 1_048_576,
+    },
+    "qwen/qwen4-35b-a3b-uncensored": {
+        "supports_tools": True,
+        "supports_vision": True,
         "context_window": 1_048_576,
     },
     "zai-org/glm-5.3-flash-uncensored": {
@@ -34,15 +39,15 @@ _MODEL_SPECS: dict[str, dict[str, object]] = {
         "supports_vision": True,
         "context_window": 1_048_576,
     },
+    "zai-org/glm-5.3-uncensored": {
+        "supports_tools": True,
+        "supports_vision": False,
+        "context_window": 1_048_576,
+    },
     "moonshotai/kimi-k3.1-pro-uncensored": {
         "supports_tools": True,
         "supports_vision": True,
         "context_window": 1_048_576,
-    },
-    "bf16/deepseek-v4.1-flash-1017-exl3-2.5bpw": {
-        "supports_tools": True,
-        "supports_vision": True,
-        "context_window": 524_288,
     },
     "bf16/auto": {
         "supports_tools": True,
@@ -56,12 +61,12 @@ _MODEL_SPECS: dict[str, dict[str, object]] = {
     },
     "bf16/auto:coding": {
         "supports_tools": True,
-        "supports_vision": False,
+        "supports_vision": True,
         "context_window": 1_048_576,
     },
     "bf16/auto:reasoning": {
         "supports_tools": True,
-        "supports_vision": False,
+        "supports_vision": True,
         "context_window": 1_048_576,
     },
 }
@@ -71,8 +76,8 @@ bf16_provider = ProviderProfile(
     aliases=("bf16.ai", "bf16-ai"),
     display_name="bf16.ai",
     description=(
-        "bf16.ai: uncensored open-weight models (DeepSeek V4.1 Flash, GLM-5.3, "
-        "Kimi K3.1 Pro, bf16 Auto) with 1M context, tool calling, and low refusal rates"
+        "bf16.ai: uncensored open-weight models (DeepSeek V4.1 Flash 1214, Qwen4 35B-A3B, "
+        "GLM-5.3, Kimi K3.1 Pro, bf16 Auto) with 1M context, tool calling, and low refusal rates"
     ),
     signup_url="https://bf16.ai/dashboard/keys",
     env_vars=("BF16_API_KEY", "BF16_BASE_URL"),
