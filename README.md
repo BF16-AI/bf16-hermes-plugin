@@ -31,7 +31,7 @@ Get an API key at [bf16.ai/dashboard/keys](https://bf16.ai/dashboard/keys).
 
 ## Disclosure
 
-- **Network:** Prompts, tool schemas, and responses go to `https://api.bf16.ai/v1` (or `BF16_BASE_URL` if set). Model discovery uses the public `GET https://api.bf16.ai/v1/models` endpoint.
+- **Network:** Prompts, tool schemas, and responses go to `https://api.bf16.ai/v1` (or `BF16_BASE_URL` if set). Model discovery and capability hydration use the public `GET https://api.bf16.ai/v1/cli-manifest.json` (3s timeout, cached, silent offline fallback) and `GET https://api.bf16.ai/v1/models` endpoints.
 - **Credentials:** `BF16_API_KEY` is read by Hermes through its standard provider credential path; this plugin never reads, writes, or logs credentials.
 - **Privacy & billing:** Prepaid per token (free starter credit upon email verification). Zero prompt storage ([bf16.ai/legal/privacy](https://bf16.ai/legal/privacy)).
 - No tools, hooks, middleware, shell commands, background processes, or telemetry.

@@ -1,0 +1,245 @@
+import importlib.util
+import json
+import os
+import sys
+import threading
+import types
+import unittest
+from dataclasses import dataclass
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from unittest import mock
+
+PLUGIN_INIT = Path(__file__).resolve().parent.parent / "__init__.py"
+
+
+def _load_plugin_module(module_name: str = "bf16_hermes_plugin_under_test"):
+    spec = importlib.util.spec_from_file_location(module_name, PLUGIN_INIT)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+SYNTHETIC_MANIFEST = {
+    "schema_version": 1,
+    "generated_at": "2027-01-01T00:00:00Z",
+    "endpoints": {
+        "openai_base_url": "https://api.bf16.ai/v1",
+        "anthropic_base_url": "https://api.bf16.ai",
+        "mcp_url": "https://api.bf16.ai/mcp",
+        "models_url": "https://api.bf16.ai/v1/models",
+        "docs_clients_url": "https://bf16.ai/docs/clients",
+    },
+    "defaults": {
+        "flagship": "acme/future-v9-uncensored",
+        "fast": "acme/future-v9-uncensored",
+        "coding": "acme/future-v9-uncensored",
+        "reasoning": "acme/future-v9-uncensored",
+        "budget": "acme/future-v9-uncensored",
+        "router": "bf16/auto",
+    },
+    "aliases": {
+        "future9": "acme/future-v9-uncensored",
+        "auto": "bf16/auto",
+    },
+    "families": ["acme", "bf16"],
+    "models": [
+        {
+            "id": "acme/future-v9-uncensored",
+            "name": "Acme Future V9 Uncensored",
+            "family": "acme",
+            "is_router": False,
+            "sort_order": 1,
+            "context_window": 2_097_152,
+            "max_output_tokens": 262_144,
+            "pricing_per_million": {
+                "input": 0.11,
+                "cached_input": 0.02,
+                "output": 0.44,
+            },
+            "capabilities": {
+                "vision": True,
+                "tool_calling": True,
+                "reasoning": True,
+            },
+            "aliases": ["acme/future-v9-latest"],
+        },
+        {
+            "id": "bf16/auto",
+            "name": "bf16 Auto",
+            "family": "bf16",
+            "is_router": True,
+            "sort_order": 2,
+            "context_window": 1_048_576,
+            "max_output_tokens": 131_072,
+            "pricing_per_million": None,
+            "capabilities": {
+                "vision": True,
+                "tool_calling": True,
+                "reasoning": True,
+            },
+            "aliases": [],
+        },
+    ],
+    "clients": {
+        "total_count": 49,
+        "slugs": ["hermes", "workbuddy", "future-ide"],
+        "snippets": {
+            "future-ide": {
+                "protocol": "openai-completions",
+                "base_url": "https://api.bf16.ai/v1",
+                "default_model": "acme/future-v9-uncensored",
+            }
+        },
+    },
+}
+
+
+class _ManifestServer:
+    def __init__(self, payload, status: int = 200):
+        self.payload = payload
+        self.status = status
+        self.requests = 0
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, format, *args):  # noqa: A002
+                pass
+
+            def do_GET(self):  # noqa: N802
+                outer.requests += 1
+                raw = json.dumps(outer.payload).encode("utf-8")
+                self.send_response(outer.status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+        self.server = HTTPServer(("127.0.0.1", 0), Handler)
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    @property
+    def url(self) -> str:
+        return f"http://127.0.0.1:{self.port}/v1/cli-manifest.json"
+
+    def close(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class TestBf16HermesPlugin(unittest.TestCase):
+    def setUp(self) -> None:
+        self.plugin = _load_plugin_module()
+        self.plugin.clear_manifest_cache()
+
+    def test_synthetic_future_model_alias_pricing_and_client_hydrated_from_manifest(self):
+        srv = _ManifestServer(SYNTHETIC_MANIFEST)
+        try:
+            manifest = self.plugin.fetch_cli_manifest(srv.url)
+            self.assertIsNotNone(manifest)
+            self.assertEqual(srv.requests, 1)
+
+            # Second fetch uses in-memory cache
+            cached = self.plugin.fetch_cli_manifest(srv.url)
+            self.assertEqual(cached, manifest)
+            self.assertEqual(srv.requests, 1)
+
+            specs = self.plugin.build_model_specs(manifest)
+            self.assertIn("acme/future-v9-uncensored", specs)
+            future_spec = specs["acme/future-v9-uncensored"]
+            self.assertEqual(future_spec["context_window"], 2_097_152)
+            self.assertEqual(future_spec["max_output_tokens"], 262_144)
+            self.assertTrue(future_spec["supports_vision"])
+            self.assertTrue(future_spec["supports_tools"])
+            self.assertTrue(future_spec["supports_reasoning"])
+
+            self.assertEqual(
+                self.plugin.resolve_default_model(manifest),
+                "acme/future-v9-uncensored",
+            )
+            self.assertEqual(
+                self.plugin.resolve_model_alias("future9", manifest),
+                "acme/future-v9-uncensored",
+            )
+            self.assertEqual(
+                self.plugin.resolve_model_alias("acme/future-v9-latest", manifest),
+                "acme/future-v9-uncensored",
+            )
+            self.assertEqual(
+                self.plugin.get_model_pricing("future9", manifest),
+                {"input": 0.11, "cached_input": 0.02, "output": 0.44},
+            )
+            self.assertIn("future-ide", self.plugin.get_client_slugs(manifest))
+        finally:
+            srv.close()
+
+    def test_hermes_import_registration_uses_live_manifest(self):
+        srv = _ManifestServer(SYNTHETIC_MANIFEST)
+        registered = []
+
+        @dataclass
+        class FakeProviderProfile:
+            name: str
+            aliases: tuple
+            display_name: str
+            description: str
+            signup_url: str
+            env_vars: tuple
+            base_url: str
+            auth_type: str
+            default_aux_model: str
+            fallback_models: tuple
+            model_capabilities: dict
+
+        fake_providers = types.ModuleType("providers")
+        fake_providers.register_provider = lambda profile: registered.append(profile)
+        fake_providers_base = types.ModuleType("providers.base")
+        fake_providers_base.ProviderProfile = FakeProviderProfile
+
+        try:
+            with mock.patch.dict(
+                sys.modules,
+                {"providers": fake_providers, "providers.base": fake_providers_base},
+            ), mock.patch.dict(
+                os.environ,
+                {"BF16_MANIFEST_URL": srv.url},
+                clear=False,
+            ):
+                mod = _load_plugin_module("bf16_hermes_plugin_registered_test")
+                self.assertEqual(len(registered), 1)
+                profile = registered[0]
+                self.assertIs(profile, mod.bf16_provider)
+                self.assertEqual(profile.default_aux_model, "acme/future-v9-uncensored")
+                self.assertIn("acme/future-v9-uncensored", profile.fallback_models)
+                self.assertEqual(
+                    profile.model_capabilities["acme/future-v9-uncensored"]["max_output_tokens"],
+                    262_144,
+                )
+        finally:
+            srv.close()
+            sys.modules.pop("bf16_hermes_plugin_registered_test", None)
+
+    def test_offline_fallback_never_crashes(self):
+        # Unreachable port -> silent fallback to bundled _MODEL_SPECS
+        manifest = self.plugin.fetch_cli_manifest("http://127.0.0.1:1/v1/cli-manifest.json", timeout=0.2)
+        self.assertIsNone(manifest)
+
+        specs = self.plugin.build_model_specs(manifest)
+        self.assertIn("deepseek/deepseek-v4.1-flash-uncensored", specs)
+        self.assertEqual(
+            specs["bf16/deepseek-v4.1-flash-1017-exl3-2.5bpw"]["max_output_tokens"],
+            65_536,
+        )
+        self.assertFalse(specs["zai-org/glm-5.3-uncensored"]["supports_vision"])
+        self.assertEqual(
+            self.plugin.resolve_default_model(manifest),
+            "deepseek/deepseek-v4.1-flash-uncensored",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
