@@ -10,10 +10,9 @@ For long-running autonomous Hermes workflows — security code audits, log triag
 
 ### Highlighted models
 
-- `deepseek/deepseek-v4.1-flash-uncensored` (default, 1214) — 1M context, 131K max out, vision, reasoning, parallel tool calling
-- `deepseek/deepseek-v4.1-flash-uncensored-fast` — 1M context, vision, low-latency tool loops
-- `bf16/deepseek-v4.1-flash-1017-exl3-2.5bpw` — 1M context, 65K max out, dedicated 1017 EXL3 build
-- `qwen/qwen4-35b-a3b-uncensored` — 1M context, vision, ultra-low-cost subagent model
+- `deepseek/deepseek-v4.1-flash-uncensored` (default, 1214) — 1M context, 131K max out, vision, reasoning, parallel tool calling (`$0.24/$0.90`)
+- `deepseek/deepseek-v4.1-flash-uncensored-fast` (1214 Fast) — 1M context, 131K max out, ~200+ tok/s (~3× faster decode on 1214 weights), vision, parallel tool calling (`$0.28/$1.12`)
+- `qwen/qwen4-35b-a3b-uncensored` — 1M context, vision, ultra-low-cost subagent model (`$0.058/$0.34`)
 - `zai-org/glm-5.3-uncensored` — 1M context flagship coding & analysis
 - `zai-org/glm-5.3-flash-uncensored` — 1M context multimodal fast model
 - `moonshotai/kimi-k3.1-pro-uncensored` — 1M context 2.8T multimodal flagship

@@ -230,9 +230,19 @@ class TestBf16HermesPlugin(unittest.TestCase):
 
         specs = self.plugin.build_model_specs(manifest)
         self.assertIn("deepseek/deepseek-v4.1-flash-uncensored", specs)
+        self.assertIn("deepseek/deepseek-v4.1-flash-uncensored-fast", specs)
+        self.assertNotIn("bf16/deepseek-v4.1-flash-1017-exl3-2.5bpw", specs)
         self.assertEqual(
-            specs["bf16/deepseek-v4.1-flash-1017-exl3-2.5bpw"]["max_output_tokens"],
-            65_536,
+            specs["deepseek/deepseek-v4.1-flash-uncensored-fast"]["max_output_tokens"],
+            131_072,
+        )
+        self.assertEqual(
+            self.plugin.resolve_model_alias("1017", manifest),
+            "deepseek/deepseek-v4.1-flash-uncensored",
+        )
+        self.assertEqual(
+            self.plugin.resolve_model_alias("1214-fast", manifest),
+            "deepseek/deepseek-v4.1-flash-uncensored-fast",
         )
         self.assertFalse(specs["zai-org/glm-5.3-uncensored"]["supports_vision"])
         self.assertEqual(
