@@ -20,7 +20,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-__version__ = "0.2.0"
+__version__ = "0.2.2"
 
 DEFAULT_BASE_URL = "https://api.bf16.ai/v1"
 DEFAULT_MANIFEST_URL = "https://api.bf16.ai/v1/cli-manifest.json"
@@ -78,6 +78,13 @@ _MODEL_SPECS: dict[str, dict[str, object]] = {
         "context_window": 1_048_576,
         "max_output_tokens": 131_072,
         "supports_vision": False,
+        "supports_tools": True,
+        "supports_reasoning": True,
+    },
+    "zai-org/glm-5.4-uncensored": {
+        "context_window": 1_048_576,
+        "max_output_tokens": 131_072,
+        "supports_vision": True,
         "supports_tools": True,
         "supports_reasoning": True,
     },
@@ -323,7 +330,7 @@ def build_provider_profile(
         display_name="bf16.ai",
         description=(
             "bf16.ai: uncensored open-weight models (DeepSeek V4.1 Flash 1214, Qwen4 35B-A3B, "
-            "GLM-5.3, Kimi K3.1 Pro, bf16 Auto) with 1M context, tool calling, and low refusal rates"
+            "GLM-5.3, GLM-5.4, Kimi K3.1 Pro, bf16 Auto) with 1M context, tool calling, and low refusal rates"
         ),
         signup_url="https://bf16.ai/dashboard/keys",
         env_vars=("BF16_API_KEY", "BF16_BASE_URL"),
