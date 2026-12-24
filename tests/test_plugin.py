@@ -245,6 +245,11 @@ class TestBf16HermesPlugin(unittest.TestCase):
             "deepseek/deepseek-v4.1-flash-uncensored-fast",
         )
         self.assertFalse(specs["zai-org/glm-5.3-uncensored"]["supports_vision"])
+        self.assertTrue(specs["zai-org/glm-5.4-uncensored"]["supports_vision"])
+        self.assertEqual(
+            self.plugin.resolve_model_alias("glm", manifest),
+            "zai-org/glm-5.3-uncensored",
+        )
         self.assertEqual(
             self.plugin.resolve_default_model(manifest),
             "deepseek/deepseek-v4.1-flash-uncensored",

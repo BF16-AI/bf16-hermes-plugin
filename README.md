@@ -14,7 +14,8 @@ For long-running autonomous Hermes workflows — security code audits, log triag
 - `deepseek/deepseek-v4.1-flash-uncensored-fast` (1214 Fast) — 1M context, 131K max out, ~200+ tok/s (~3× faster decode on 1214 weights), vision, parallel tool calling (`$0.28/$1.12`)
 - `qwen/qwen4-35b-a3b-uncensored` — 1M context, vision, ultra-low-cost subagent model (`$0.058/$0.34`)
 - `zai-org/glm-5.3-uncensored` — 1M context flagship coding & analysis
-- `zai-org/glm-5.3-flash-uncensored` — 1M context multimodal fast model
+- `zai-org/glm-5.3-flash-uncensored` — 1M context with image input, priced below GLM-5.3 (`$0.30/$1.12`)
+- `zai-org/glm-5.4-uncensored` — 1M context, vision, tool calling; slower output than GLM-5.3 (`$2.00/$4.40`)
 - `moonshotai/kimi-k3.1-pro-uncensored` — 1M context 2.8T multimodal flagship
 - `bf16/auto`, `bf16/auto:fast`, `bf16/auto:coding`, `bf16/auto:reasoning` — smart routers
 
