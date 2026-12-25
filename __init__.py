@@ -20,7 +20,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-__version__ = "0.2.2"
+__version__ = "0.2.3"
 
 DEFAULT_BASE_URL = "https://api.bf16.ai/v1"
 DEFAULT_MANIFEST_URL = "https://api.bf16.ai/v1/cli-manifest.json"
