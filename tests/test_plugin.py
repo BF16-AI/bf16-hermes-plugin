@@ -255,6 +255,66 @@ class TestBf16HermesPlugin(unittest.TestCase):
             "deepseek/deepseek-v4.1-flash-uncensored",
         )
 
+    def _profile(self, base):
+        return self.plugin.build_provider_profile(
+            SYNTHETIC_MANIFEST, provider_profile_cls=base
+        )
+
+    def test_reasoning_level_is_sent_as_the_user_set_it(self):
+        profile = self._profile(HookedProfile)
+        for config, expected in (
+            (None, {}),
+            ({}, {}),
+            ({"enabled": True}, {}),
+            ({"enabled": True, "effort": ""}, {}),
+            ({"enabled": True, "effort": "minimal"}, {"reasoning_effort": "minimal"}),
+            ({"enabled": True, "effort": "low"}, {"reasoning_effort": "low"}),
+            ({"enabled": True, "effort": "High"}, {"reasoning_effort": "high"}),
+            ({"enabled": True, "effort": "xhigh"}, {"reasoning_effort": "xhigh"}),
+            ({"enabled": True, "effort": "max"}, {"reasoning_effort": "max"}),
+            ({"enabled": True, "effort": "ultra"}, {"reasoning_effort": "ultra"}),
+            ({"enabled": True, "effort": "none"}, {"reasoning_effort": "none"}),
+            ({"enabled": False}, {"reasoning_effort": "none"}),
+            ({"enabled": False, "effort": "high"}, {"reasoning_effort": "none"}),
+        ):
+            with self.subTest(config=config):
+                extra_body, top_level = profile.build_api_kwargs_extras(
+                    reasoning_config=config,
+                    supports_reasoning=False,
+                    model="acme/future-v9-uncensored",
+                )
+                self.assertEqual(extra_body, {})
+                self.assertEqual(top_level, expected)
+
+    def test_medium_is_not_sent_and_is_logged_once(self):
+        profile = self._profile(HookedProfile)
+        medium = {"enabled": True, "effort": "medium"}
+        with self.assertLogs(self.plugin.logger, level="INFO") as logs:
+            for _ in range(3):
+                self.assertEqual(
+                    profile.build_api_kwargs_extras(reasoning_config=medium), ({}, {})
+                )
+        self.assertEqual(len(logs.records), 1)
+        self.assertEqual(logs.records[0].levelname, "INFO")
+        self.assertIn("medium", logs.records[0].getMessage())
+
+    def test_hermes_without_the_hook_keeps_its_own_profile_class(self):
+        profile = self._profile(PlainProfile)
+        self.assertIs(type(profile), PlainProfile)
+        self.assertEqual(profile.name, "bf16")
+
+
+class PlainProfile:
+    """A profile class from a Hermes without the reasoning hook."""
+
+    def __init__(self, **fields):
+        self.__dict__.update(fields)
+
+
+class HookedProfile(PlainProfile):
+    def build_api_kwargs_extras(self, *, reasoning_config=None, **context):
+        return {}, {}
+
 
 if __name__ == "__main__":
     unittest.main()

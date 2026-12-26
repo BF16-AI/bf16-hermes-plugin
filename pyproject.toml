@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bf16-hermes-plugin"
-version = "0.2.3"
+version = "0.2.4"
 description = "Official bf16.ai 1M-context uncensored LLM model provider plugin for Hermes Agent"
 readme = "README.md"
 license = { text = "MIT" }

@@ -1,6 +1,6 @@
 name: bf16-provider
 kind: model-provider
-version: 1.2.2
+version: 1.2.3
 description: bf16.ai serves uncensored open-weight models (DeepSeek V4.1 Flash 1214, Qwen4 35B-A3B, GLM-5.3, GLM-5.4, Kimi K3.1 Pro, and bf16 Auto routers) with 1M context, vision, and tool calling over an OpenAI-compatible API
 author: BF16 AI
 requires_hermes: ">=0.21.6"
