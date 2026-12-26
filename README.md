@@ -35,15 +35,15 @@ Set the level in Hermes as usual: `/reasoning high` in a session, `--reasoning h
 
 | Hermes setting | What the model runs at |
 |---|---|
-| not set | its default, `low` |
+| not set | the model's own default level |
 | `minimal`, `low` | `low` |
-| `medium` | its default, `low` (see below) |
+| `medium` | the model's own default level (see below) |
 | `high`, `xhigh` | `high`, `xhigh`; `xhigh` is `max` on Kimi K3.1 Pro and GLM-5.4 |
-| `max`, `ultra` | `max` |
+| `max`, `ultra`, `persistent` | `max`; Hermes 1.x turns `ultra` and `persistent` into `max` itself |
 | `none` | off on DeepSeek V4.1 Flash and Qwen4; `low` on the GLM models and Kimi K3.1 Pro, which cannot turn reasoning off |
-| `persistent`, or a custom level name | not a bf16.ai level, so its default, `low` |
+| a custom level name | not sent, so the model's own default level |
 
-- **`medium` is not sent.** The Hermes installers write `reasoning_effort: "medium"` into every new config, so the plugin cannot tell whether you chose it. The model then runs at `low`; set `high` for more reasoning. The plugin notes this once per process in the Hermes log.
+- **`medium` is not sent.** The Hermes installers write `reasoning_effort: "medium"` into every new config, so the plugin cannot tell whether you chose it. The model then runs at its own default level; set `high` for more reasoning. The same goes for a `medium` set for an auxiliary task (`auxiliary.<task>.reasoning_effort`).
 - **Voice conversations:** Hermes turns reasoning off for voice by default, and the plugin passes that on. DeepSeek V4.1 Flash and Qwen4 then really do not reason: replies come faster, and answers to hard questions may be shallower. To change it, set `auxiliary.voice_chat.reasoning_effort` in Hermes to a level, or to `""` to use your normal one.
 
 ## Disclosure

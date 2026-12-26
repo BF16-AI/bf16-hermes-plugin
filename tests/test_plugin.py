@@ -298,6 +298,26 @@ class TestBf16HermesPlugin(unittest.TestCase):
         self.assertEqual(logs.records[0].levelname, "INFO")
         self.assertIn("medium", logs.records[0].getMessage())
 
+    def test_fields_from_the_hermes_base_class_are_kept(self):
+        seen = {}
+
+        class FutureProfile(HookedProfile):
+            def build_api_kwargs_extras(self, *, reasoning_config=None, **context):
+                seen.update(context, reasoning_config=reasoning_config)
+                return {"future_body": 1}, {"future_top": 2}
+
+        profile = self._profile(FutureProfile)
+        high = {"enabled": True, "effort": "high"}
+        self.assertEqual(
+            profile.build_api_kwargs_extras(reasoning_config=high, model="m"),
+            ({"future_body": 1}, {"future_top": 2, "reasoning_effort": "high"}),
+        )
+        self.assertEqual(seen, {"model": "m", "reasoning_config": high})
+        self.assertEqual(
+            profile.build_api_kwargs_extras(),
+            ({"future_body": 1}, {"future_top": 2}),
+        )
+
     def test_hermes_without_the_hook_keeps_its_own_profile_class(self):
         profile = self._profile(PlainProfile)
         self.assertIs(type(profile), PlainProfile)

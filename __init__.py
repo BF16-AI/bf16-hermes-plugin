@@ -314,8 +314,8 @@ def _log_medium_notice_once() -> None:
     _medium_notice_logged = True
     logger.info(
         "bf16: reasoning_effort is medium, which Hermes also writes at install time, so the "
-        "plugin cannot tell whether you chose it. It is not sent, and the model runs at its "
-        "default (low). Set high for more reasoning."
+        "plugin cannot tell whether you chose it. It is not sent, and the model runs at its own "
+        "default level. Set high for more reasoning."
     )
 
 
@@ -349,7 +349,10 @@ def _with_reasoning_effort(cls: Any) -> Any:
         def build_api_kwargs_extras(
             self, *, reasoning_config: Any = None, **context: Any
         ) -> tuple[dict[str, Any], dict[str, Any]]:
-            return {}, reasoning_effort_field(reasoning_config)
+            extra_body, top_level = super().build_api_kwargs_extras(
+                reasoning_config=reasoning_config, **context
+            )
+            return extra_body, {**top_level, **reasoning_effort_field(reasoning_config)}
 
     return Bf16ProviderProfile
 
