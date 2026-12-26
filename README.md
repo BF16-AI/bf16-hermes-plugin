@@ -29,6 +29,23 @@ hermes --provider bf16 -m deepseek/deepseek-v4.1-flash-uncensored
 
 Get an API key at [bf16.ai/dashboard/keys](https://bf16.ai/dashboard/keys).
 
+### Reasoning level
+
+Set the level in Hermes as usual: `/reasoning high` in a session, `--reasoning high` for one run, or `agent.reasoning_effort` in `~/.hermes/config.yaml`. The plugin sends it as `reasoning_effort`, and bf16.ai maps it to the nearest level the model has.
+
+| Hermes setting | What the model runs at |
+|---|---|
+| not set | the model's own default level |
+| `minimal`, `low` | `low` |
+| `medium` | the model's own default level (see below) |
+| `high`, `xhigh` | `high`, `xhigh`; `xhigh` is `max` on Kimi K3.1 Pro and GLM-5.4 |
+| `max`, `ultra`, `persistent` | `max`; Hermes 1.x turns `ultra` and `persistent` into `max` itself |
+| `none` | off on DeepSeek V4.1 Flash and Qwen4; `low` on the GLM models and Kimi K3.1 Pro, which cannot turn reasoning off |
+| a custom level name | not sent, so the model's own default level |
+
+- **`medium` is not sent.** The Hermes installers write `reasoning_effort: "medium"` into every new config, so the plugin cannot tell whether you chose it. The model then runs at its own default level; set `high` for more reasoning. The same goes for a `medium` set for an auxiliary task (`auxiliary.<task>.reasoning_effort`).
+- **Voice conversations:** Hermes turns reasoning off for voice by default, and the plugin passes that on. DeepSeek V4.1 Flash and Qwen4 then really do not reason: replies come faster, and answers to hard questions may be shallower. To change it, set `auxiliary.voice_chat.reasoning_effort` in Hermes to a level, or to `""` to use your normal one.
+
 ## Disclosure
 
 - **Network:** Prompts, tool schemas, and responses go to `https://api.bf16.ai/v1` (or `BF16_BASE_URL` if set). Model discovery and capability hydration use the public `GET https://api.bf16.ai/v1/cli-manifest.json` (3s timeout, cached, silent offline fallback) and `GET https://api.bf16.ai/v1/models` endpoints.

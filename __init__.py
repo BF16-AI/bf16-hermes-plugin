@@ -14,13 +14,16 @@ offline or unreachable).
 from __future__ import annotations
 
 import json
+import logging
 import os
 import time
 import urllib.error
 import urllib.request
 from typing import Any
 
-__version__ = "0.2.3"
+__version__ = "0.2.4"
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_BASE_URL = "https://api.bf16.ai/v1"
 DEFAULT_MANIFEST_URL = "https://api.bf16.ai/v1/cli-manifest.json"
@@ -301,6 +304,59 @@ def get_model_specs(
     return build_model_specs(manifest)
 
 
+_medium_notice_logged = False
+
+
+def _log_medium_notice_once() -> None:
+    global _medium_notice_logged
+    if _medium_notice_logged:
+        return
+    _medium_notice_logged = True
+    logger.info(
+        "bf16: reasoning_effort is medium, which Hermes also writes at install time, so the "
+        "plugin cannot tell whether you chose it. It is not sent, and the model runs at its own "
+        "default level. Set high for more reasoning."
+    )
+
+
+def reasoning_effort_field(reasoning_config: Any) -> dict[str, str]:
+    """The ``reasoning_effort`` field for a Hermes reasoning config, or ``{}`` to send none.
+
+    Off is sent as ``none`` and a level under its own name; the gateway maps it to
+    what the model has. ``medium`` is not sent: the Hermes installers write it into
+    every new config, so it does not show that the user chose it.
+    """
+    if not isinstance(reasoning_config, dict):
+        return {}
+    if reasoning_config.get("enabled") is False:
+        return {"reasoning_effort": "none"}
+    effort = str(reasoning_config.get("effort") or "").strip().lower()
+    if effort == "medium":
+        _log_medium_notice_once()
+        return {}
+    return {"reasoning_effort": effort} if effort else {}
+
+
+def _with_reasoning_effort(cls: Any) -> Any:
+    """Subclass Hermes's profile so it sends the reasoning level.
+
+    A Hermes without the hook gets its own class back and works as before.
+    """
+    if not callable(getattr(cls, "build_api_kwargs_extras", None)):
+        return cls
+
+    class Bf16ProviderProfile(cls):
+        def build_api_kwargs_extras(
+            self, *, reasoning_config: Any = None, **context: Any
+        ) -> tuple[dict[str, Any], dict[str, Any]]:
+            extra_body, top_level = super().build_api_kwargs_extras(
+                reasoning_config=reasoning_config, **context
+            )
+            return extra_body, {**top_level, **reasoning_effort_field(reasoning_config)}
+
+    return Bf16ProviderProfile
+
+
 def build_provider_profile(
     manifest: dict[str, Any] | None = None,
     *,
@@ -324,7 +380,7 @@ def build_provider_profile(
     if cls is None:
         raise ImportError("Hermes Agent 'providers.base.ProviderProfile' is not installed")
 
-    return cls(
+    return _with_reasoning_effort(cls)(
         name="bf16",
         aliases=("bf16.ai", "bf16-ai"),
         display_name="bf16.ai",
