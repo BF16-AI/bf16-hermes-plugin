@@ -1,6 +1,6 @@
 name: bf16-provider
 kind: model-provider
-version: 1.2.4
+version: 1.3.0
 description: bf16.ai serves uncensored open-weight models (DeepSeek V4.1 Flash 1214, Qwen4 35B-A3B, GLM-5.3, GLM-5.4, Kimi K3.1 Pro, and bf16 Auto routers) with 1M context, vision, and tool calling over an OpenAI-compatible API
 author: BF16 AI
 requires_hermes: ">=0.21.6"
@@ -9,3 +9,8 @@ requires_env:
     description: bf16.ai API key (create one at https://bf16.ai/dashboard/keys)
     url: https://bf16.ai/dashboard/keys
     secret: true
+optional_env:
+  - name: BF16_BASE_URL
+    description: Send requests to another OpenAI-compatible address instead of https://api.bf16.ai/v1
+  - name: BF16_OFFLINE
+    description: Set to 1 to skip the public model details request and use the bundled copy

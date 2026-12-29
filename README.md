@@ -48,7 +48,12 @@ Set the level in Hermes as usual: `/reasoning high` in a session, `--reasoning h
 
 ## Disclosure
 
-- **Network:** Prompts, tool schemas, and responses go to `https://api.bf16.ai/v1` (or `BF16_BASE_URL` if set). Model discovery and capability hydration use the public `GET https://api.bf16.ai/v1/cli-manifest.json` (3s timeout, cached, silent offline fallback) and `GET https://api.bf16.ai/v1/models` endpoints.
+- **Network:** Prompts, tool schemas, and responses go to `https://api.bf16.ai/v1`, together with your API key. Only your own settings can change that address. To use another one, set `BF16_BASE_URL` in the `.env` of that Hermes profile. Hermes asks the same address for the model list (`/models`). If one Hermes process serves several profiles, use Hermes 0.23.6 or later: older versions can apply the `BF16_BASE_URL` of the profile that started Hermes to the model lists and side tasks of the others.
+- **Model details:** When it loads, the plugin fetches context sizes, capabilities, and default model names from the public `GET https://api.bf16.ai/v1/cli-manifest.json` (3s timeout, cached in memory, bundled copy as fallback). No API key is sent, and nothing in the reply can change where requests go. `BF16_OFFLINE=1` skips this request.
 - **Credentials:** `BF16_API_KEY` is read by Hermes through its standard provider credential path; this plugin never reads, writes, or logs credentials.
 - **Privacy & billing:** Prepaid per token (eligible new accounts get `$0.20` in trial credit once their email is verified). Zero prompt storage ([bf16.ai/legal/privacy](https://bf16.ai/legal/privacy)).
 - No tools, hooks, middleware, shell commands, background processes, or telemetry.
+
+## Versions
+
+`plugin.yaml` and the PyPI package carry the same version number from 1.3.0 on. Before that, the PyPI package had its own numbers (0.1.0 to 0.2.5).

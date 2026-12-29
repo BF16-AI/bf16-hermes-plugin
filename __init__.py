@@ -8,7 +8,8 @@ calling, and prepaid USD billing.
 Live model specs, defaults, and aliases are dynamically hydrated from the public
 ``GET https://api.bf16.ai/v1/cli-manifest.json`` endpoint (3-second timeout,
 in-memory cache, silent fallback to the bundled ``_MODEL_SPECS`` snapshot when
-offline or unreachable).
+offline or unreachable). It is sent without the API key, and nothing in the reply
+can change where requests go.
 """
 
 from __future__ import annotations
@@ -21,10 +22,12 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-__version__ = "0.2.5"
+__version__ = "1.3.0"
 
 logger = logging.getLogger(__name__)
 
+# Requests that carry the API key go here. Only the user can change that: Hermes reads
+# BF16_BASE_URL (listed last in ``env_vars`` below) for the active profile.
 DEFAULT_BASE_URL = "https://api.bf16.ai/v1"
 DEFAULT_MANIFEST_URL = "https://api.bf16.ai/v1/cli-manifest.json"
 DEFAULT_AUX_MODEL = "deepseek/deepseek-v4.1-flash-uncensored"
@@ -136,16 +139,17 @@ def clear_manifest_cache() -> None:
     _MANIFEST_CACHE.clear()
 
 
-def _resolve_manifest_url(manifest_url: str | None = None) -> str:
-    if manifest_url:
-        return manifest_url
-    env_manifest_url = os.environ.get("BF16_MANIFEST_URL", "").strip()
-    if env_manifest_url:
-        return env_manifest_url
-    env_base_url = os.environ.get("BF16_BASE_URL", "").strip().rstrip("/")
-    if env_base_url:
-        return f"{env_base_url}/cli-manifest.json"
-    return DEFAULT_MANIFEST_URL
+def _is_offline() -> bool:
+    """Whether the active Hermes profile sets ``BF16_OFFLINE``."""
+    try:
+        from agent.secret_scope import get_secret
+    except ImportError:  # outside Hermes Agent
+        get_secret = os.environ.get
+    try:
+        value = get_secret("BF16_OFFLINE")
+    except RuntimeError:  # several profiles are served and none is active here
+        return False  # the request is public and keyless, so fetch as usual
+    return (value or "").strip().lower() in {"1", "true", "yes"}
 
 
 def fetch_cli_manifest(
@@ -155,10 +159,10 @@ def fetch_cli_manifest(
     force_refresh: bool = False,
 ) -> dict[str, Any] | None:
     """Fetch and cache GET /v1/cli-manifest.json with silent offline fallback."""
-    if os.environ.get("BF16_OFFLINE", "").strip().lower() in {"1", "true", "yes"}:
+    if _is_offline():
         return None
 
-    url = _resolve_manifest_url(manifest_url)
+    url = manifest_url or DEFAULT_MANIFEST_URL
     now = time.monotonic()
     if not force_refresh:
         cached = _MANIFEST_CACHE.get(url)
@@ -368,14 +372,6 @@ def build_provider_profile(
     specs = build_model_specs(active_manifest)
     default_model = resolve_default_model(active_manifest)
 
-    env_base_url = os.environ.get("BF16_BASE_URL", "").strip()
-    manifest_base_url = ""
-    if isinstance(active_manifest, dict):
-        endpoints = active_manifest.get("endpoints")
-        if isinstance(endpoints, dict) and isinstance(endpoints.get("openai_base_url"), str):
-            manifest_base_url = endpoints["openai_base_url"].strip()
-    base_url = env_base_url or manifest_base_url or DEFAULT_BASE_URL
-
     cls = provider_profile_cls if provider_profile_cls is not None else _ProviderProfile
     if cls is None:
         raise ImportError("Hermes Agent 'providers.base.ProviderProfile' is not installed")
@@ -390,7 +386,7 @@ def build_provider_profile(
         ),
         signup_url="https://bf16.ai/dashboard/keys",
         env_vars=("BF16_API_KEY", "BF16_BASE_URL"),
-        base_url=base_url,
+        base_url=DEFAULT_BASE_URL,
         auth_type="api_key",
         default_aux_model=default_model,
         fallback_models=tuple(specs),

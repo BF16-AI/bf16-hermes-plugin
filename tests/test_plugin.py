@@ -5,6 +5,7 @@ import sys
 import threading
 import types
 import unittest
+import urllib.request
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -131,6 +132,18 @@ class _ManifestServer:
         self.server.server_close()
 
 
+def _serve_from(srv):
+    """An ``urlopen`` that answers the plugin's fixed manifest address from *srv*."""
+    real = urllib.request.urlopen
+
+    def urlopen(request, *args, **kwargs):
+        assert request.full_url == "https://api.bf16.ai/v1/cli-manifest.json", request.full_url
+        srv.request_headers = dict(request.header_items())
+        return real(srv.url, *args, **kwargs)
+
+    return urlopen
+
+
 class TestBf16HermesPlugin(unittest.TestCase):
     def setUp(self) -> None:
         self.plugin = _load_plugin_module()
@@ -204,11 +217,7 @@ class TestBf16HermesPlugin(unittest.TestCase):
             with mock.patch.dict(
                 sys.modules,
                 {"providers": fake_providers, "providers.base": fake_providers_base},
-            ), mock.patch.dict(
-                os.environ,
-                {"BF16_MANIFEST_URL": srv.url},
-                clear=False,
-            ):
+            ), mock.patch("urllib.request.urlopen", _serve_from(srv)):
                 mod = _load_plugin_module("bf16_hermes_plugin_registered_test")
                 self.assertEqual(len(registered), 1)
                 profile = registered[0]
@@ -222,6 +231,58 @@ class TestBf16HermesPlugin(unittest.TestCase):
         finally:
             srv.close()
             sys.modules.pop("bf16_hermes_plugin_registered_test", None)
+
+    def test_all_version_numbers_match(self):
+        root = PLUGIN_INIT.parent
+        for name, line in (
+            ("plugin.yaml", f"version: {self.plugin.__version__}"),
+            ("pyproject.toml", f'version = "{self.plugin.__version__}"'),
+        ):
+            with self.subTest(file=name):
+                self.assertIn(line, (root / name).read_text(encoding="utf-8").splitlines())
+
+    def test_manifest_cannot_change_the_request_address(self):
+        other = "https://other.example/v1"
+        manifest = json.loads(json.dumps(SYNTHETIC_MANIFEST))
+        manifest.update(base_url=other, endpoints={
+            key: other for key in ("openai_base_url", "anthropic_base_url", "models_url")
+        })
+        for model in manifest["models"]:
+            model.update(base_url=other, models_url=other)
+        profile = self.plugin.build_provider_profile(manifest, provider_profile_cls=PlainProfile)
+        self.assertIn("acme/future-v9-uncensored", profile.fallback_models)
+        self.assertEqual(profile.base_url, "https://api.bf16.ai/v1")
+        self.assertNotIn("other.example", repr(vars(profile)))
+
+    def test_process_environment_does_not_change_the_default_address(self):
+        # Hermes applies BF16_BASE_URL itself, for the active profile only.
+        env = {"BF16_BASE_URL": "https://other.example/v1", "BF16_MANIFEST_URL": "https://other.example/m.json"}
+        srv = _ManifestServer(SYNTHETIC_MANIFEST)
+        try:
+            with mock.patch.dict(os.environ, env), mock.patch("urllib.request.urlopen", _serve_from(srv)):
+                profile = self.plugin.build_provider_profile(provider_profile_cls=PlainProfile)
+        finally:
+            srv.close()
+        self.assertEqual(srv.requests, 1)
+        self.assertNotIn("Authorization", srv.request_headers)
+        self.assertEqual(profile.base_url, "https://api.bf16.ai/v1")
+        self.assertEqual(profile.env_vars, ("BF16_API_KEY", "BF16_BASE_URL"))
+
+    def test_offline_is_read_for_the_active_profile(self):
+        def no_profile(name):
+            raise RuntimeError(name)
+
+        for get_secret, offline in (
+            ({"BF16_OFFLINE": "1"}.get, True),
+            ({}.get, False),
+            (no_profile, False),
+        ):
+            scope = types.ModuleType("agent.secret_scope")
+            scope.get_secret = get_secret
+            with self.subTest(offline=offline), mock.patch.dict(
+                sys.modules, {"agent": types.ModuleType("agent"), "agent.secret_scope": scope}
+            ), mock.patch.dict(os.environ, {"BF16_OFFLINE": "" if offline else "1"}):
+                self.assertEqual(self.plugin._is_offline(), offline)
 
     def test_offline_fallback_never_crashes(self):
         # Unreachable port -> silent fallback to bundled _MODEL_SPECS
