@@ -22,10 +22,12 @@ For long-running autonomous Hermes workflows — security code audits, log triag
 ## Installation & Usage
 
 ```bash
-hermes plugins install bf16-provider
+hermes plugins install bf16-provider --enable
 export BF16_API_KEY="sk-bf16-v1-..."
 hermes --provider bf16 -m deepseek/deepseek-v4.1-flash-uncensored
 ```
+
+Installing by name needs Hermes Agent 0.23.1 or later. On an older version, run `hermes update` first.
 
 Get an API key at [bf16.ai/dashboard/keys](https://bf16.ai/dashboard/keys).
 
