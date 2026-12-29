@@ -22,10 +22,12 @@ For long-running autonomous Hermes workflows — security code audits, log triag
 ## Installation & Usage
 
 ```bash
-hermes plugins install bf16-provider
+hermes plugins install bf16-provider --enable
 export BF16_API_KEY="sk-bf16-v1-..."
 hermes --provider bf16 -m deepseek/deepseek-v4.1-flash-uncensored
 ```
+
+Installing by name needs Hermes Agent 0.23.1 or later. On an older version, run `hermes update` first.
 
 Get an API key at [bf16.ai/dashboard/keys](https://bf16.ai/dashboard/keys).
 
@@ -48,7 +50,13 @@ Set the level in Hermes as usual: `/reasoning high` in a session, `--reasoning h
 
 ## Disclosure
 
-- **Network:** Prompts, tool schemas, and responses go to `https://api.bf16.ai/v1` (or `BF16_BASE_URL` if set). Model discovery and capability hydration use the public `GET https://api.bf16.ai/v1/cli-manifest.json` (3s timeout, cached, silent offline fallback) and `GET https://api.bf16.ai/v1/models` endpoints.
+- **Network:** Prompts and tool schemas are sent to `https://api.bf16.ai/v1` with your API key, and responses come back from there. Hermes gets the model list (`/models`) from the same address, also with your key. Only your own settings can change that address. To use another one, set `BF16_BASE_URL` in the `.env` of that Hermes profile.
+- **Several profiles in one Hermes process:** Use Hermes 0.23.6 or later. Older versions can use the launch profile's `BF16_BASE_URL` (or the default address if it has none) for other profiles' model lists and for side tasks set to use bf16, even when those profiles set their own.
+- **Model details:** When it loads, the plugin fetches context sizes, capabilities, and default model names from the public `GET https://api.bf16.ai/v1/cli-manifest.json` (3s timeout, cached in memory, bundled copy as fallback). No API key is sent, and nothing in the reply can change where requests go. To skip this request, set `BF16_OFFLINE=1` in the `.env` of each profile. On Hermes before 0.22.6, the profile that starts Hermes needs it in the environment Hermes starts from instead.
 - **Credentials:** `BF16_API_KEY` is read by Hermes through its standard provider credential path; this plugin never reads, writes, or logs credentials.
 - **Privacy & billing:** Prepaid per token (eligible new accounts get `$0.20` in trial credit once their email is verified). Zero prompt storage ([bf16.ai/legal/privacy](https://bf16.ai/legal/privacy)).
 - No tools, hooks, middleware, shell commands, background processes, or telemetry.
+
+## Versions
+
+`plugin.yaml` and the PyPI package carry the same version number from 1.3.0 on. Before that, the PyPI package had its own numbers (0.1.0 to 0.2.5).

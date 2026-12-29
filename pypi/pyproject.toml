@@ -1,13 +1,16 @@
+# Kept out of the plugin root: Hermes reads a pyproject.toml there as Python dependencies
+# and asks before it installs the plugin. The publish workflow copies this file next to the code.
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "bf16-hermes-plugin"
-version = "0.2.5"
+version = "1.3.0"
 description = "Official bf16.ai 1M-context uncensored LLM model provider plugin for Hermes Agent"
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [{ name = "BF16 Team", email = "hello@bf16.ai" }]
 keywords = ["bf16", "hermes-agent", "llm", "openai-compatible", "deepseek", "glm", "kimi"]
