@@ -26,8 +26,9 @@ __version__ = "1.3.0"
 
 logger = logging.getLogger(__name__)
 
-# Requests that carry the API key go here. Only the user can change that: Hermes reads
-# BF16_BASE_URL (listed last in ``env_vars`` below) for the active profile.
+# Requests that carry the API key go here unless the user sets another address. The plugin
+# only declares BF16_BASE_URL (last in ``env_vars`` below) and Hermes applies it. Before
+# 0.23.6, Hermes can use one profile's value for some requests of the others.
 DEFAULT_BASE_URL = "https://api.bf16.ai/v1"
 DEFAULT_MANIFEST_URL = "https://api.bf16.ai/v1/cli-manifest.json"
 DEFAULT_AUX_MODEL = "deepseek/deepseek-v4.1-flash-uncensored"
@@ -147,7 +148,7 @@ def _is_offline() -> bool:
         get_secret = os.environ.get
     try:
         value = get_secret("BF16_OFFLINE")
-    except RuntimeError:  # several profiles are served and none is active here
+    except Exception:  # for example, several profiles are served and none is active here
         return False  # the request is public and keyless, so fetch as usual
     return (value or "").strip().lower() in {"1", "true", "yes"}
 
